@@ -451,4 +451,205 @@ LEFT JOIN claims cl
 SELECT
 	p.policy_id,
 	p.policy_type,
-	pay.
+	pay.payment_date,
+	pay.amount,
+	pay.payment_status
+FROM policies p
+INNER JOIN payments pay
+	ON p.policy_id = pay.policy_id;
+
+-- 45. RETURN ALL POLICIES AND MATCHING CUSTOMER INFORMATION
+SELECT 
+	c.first_name,
+	c.last_name,
+	p.policy_id,
+	p.policy_type
+FROM customers c
+RIGHT JOIN policies p
+	ON c.customer_id = p.policy_id;
+
+-- =======================
+-- CASE WHEN
+-- =======================
+
+-- 46. CATEGORIES INSURANCE PREMIUMS
+SELECT
+	policy_id,
+	monthly_premium,
+	CASE
+		WHEN monthly_premium < 1000 THEN 'Low'
+		WHEN monthly_premium <= 2000 THEN 'Medium'
+		ELSE 'High'
+	END AS premium_category
+FROM policies;
+
+-- 47. CATEGORIES CLAIMS
+SELECT
+	claim_id,
+	claim_amount,
+	CASE
+		WHEN claim_amount < 10000 THEN 'Small'
+		WHEN claim_amount <= 25000 THEN 'Medium'
+		ELSE 'Large'
+	END AS claim_category
+FROM claims;
+
+-- ========================
+-- NULL Values
+-- ========================
+
+-- 49. FIND RECORDS WITH MISSING FIRST NAMES
+SELECT *
+FROM customers
+WHERE first_name IS NULL;
+
+-- 50. FIND RECORDS WITH MISSING POLCY TYPES
+SELECT *
+FROM policies
+WHERE policy_type IS NULL;
+
+-- 51. REPLACE MISSING VALUES IN QUERY RESULTS
+SELECT 
+	customer_id,
+	COALESCE(first_name, 'Uknown') AS first_name
+FROM customers;
+
+-- 52. COUNT NON-NULL CLAIM AMOUNT
+SELECT COUNT(claim_amount)
+FROM claims;
+
+-- =======================
+-- SUBQUERIES
+-- =======================
+
+-- 53. FIND POLICIES ABOVE THE AVERAGE PREMIUM
+SELECT *
+FROM policies
+WHERE monthly_premium > (
+	SELECT AVG(monthly_premium)
+	FROM policies
+);
+
+-- 54. FIND CUSTOMERS WHO HAVE INSURANCE POLICIES
+SELECT *
+FROM customers
+WHERE customer_id IN(
+	SELECT customer_id 
+	FROM policies
+);
+
+-- 55. FIND POLICIES WITH CLAIMS ABOVE THE AVERAGE CLAIM AMOUNT
+SELECT *
+FROM claims
+	WHERE claim_amount > (
+	SELECT AVG(claim_amount)
+	FROM claims
+);
+
+-- 56. FIND CUSTOMERS WHO HAVE NO POLICIES
+SELECT 
+FROM customers
+	WHERE customer_id NOT IN(
+	SELECT customer_id
+	FROM policies
+	WHERE customer_id IS NOT NULL
+);
+
+-- ==============================
+-- Common table expressions (CTEs)
+
+-- 57. CALCULATE TOTAL PREMIUM PER CUSTOMER
+WITH customer_premium AS (
+	SELECT 
+		c.customer_id,
+		c.first_name,
+		c.last_name,
+		SUM(p.monthly_premium) AS total_premium
+	FROM customers c
+	INNER JOIN policies p
+		ON c.customer_id = p.customer_id
+	GROUP BY 
+		c.customer_id,
+		c.first_name,
+		c.last_name
+)
+SELECT *
+FROM customer_premium
+WHERE total_premium > 2000
+ORDER BY total_premium DESC;
+
+-- 58. CALCULATE CLAIMS STATISTICS BY POLICY TYPE
+WITH claims_summary AS (
+	SELECT
+		p.policy_type,
+		COUNT(cl.claim_id) AS total_claims,
+		SUM(cl.claim_amount) AS total_claim_amount
+	FROM policies p
+	LEFT JOIN claims cl
+		ON p.policy_id = cl.policy_id
+	GROUP BY p.policy_type
+)
+SELECT *
+FROM claims_summary
+ORDER BY total_claim_amount DESC NULLS LAST;
+
+-- 59. EXTRACT THE YEAR FROM REGISTRATION DATES
+SELECT
+	first_name,
+	registration_date,
+	EXTRACT(YEAR FROM registration_date) AS registration_year
+FROM customers;
+
+-- 60. FIND CUSTOMERS REGISTERED DURING 2024
+SELECT *
+FROM customers
+WHERE registration_date >= '2024-01-02'
+AND registration_date < '2025-01-01';
+
+-- 61. COUNT CLAIMS BY YEAR
+SELECT
+	EXTRACT(YEAR FROM claim_date) AS claim_year,
+	COUNT(*) AS total_claims
+FROM claims
+GROUP BY claim_year
+ORDER BY claim_year;
+
+-- 62. EXTRACT THE MONTH FROM PAYMENT DATES
+SELECT
+	payment_id,
+	payment_date,
+	EXTRACT(MONTH FROM payment_date) AS payment_month
+FROM payments;
+
+-- 63. CALCULATE CUSTOMER AGE
+SELECT 
+	first_name,
+	last_name,
+	date_of_birth,
+	DATE_PART('year', AGE(CURRENT_DATE, date_of_birth)) AS age
+FROM customers;
+
+-- 64. COMBINE FIRST AND LAST NAMES
+SELECT
+	CONCAT(first_name, ' ', last_name) AS full_name
+FROM customers;
+
+-- 65. COVERT NAMES TO UPPERCASE
+SELECT  UPPER(first_name)
+FROM customers;
+
+-- 66. CONVERT NAMES TO LOWERCASE
+SELECT LOWER(first_name)
+FROM customers;
+
+-- 67. COUNT CHARACTERS IN FIRST NAMES
+SELECT	
+	first_name,
+	LENGTH(first_name) AS name_length
+FROM customers;
+
+-- 68. EXTRACT THE FIRST THREE CHARACTERS
+SELECT
+	 first_name,
+	 SUBSTRING(first_name FROM 1 FOR 3) AS short_name
+FROM customers;
